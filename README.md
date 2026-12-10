@@ -36,18 +36,18 @@ People who also track on Trakt or Simkl can connect those accounts to add their 
 
 | Service | Sign-in | History |
 |---|---|---|
-| Trakt | `POST /oauth/device/code`, then poll `POST /oauth/device/token`. Both go through the Worker (`/api/trakt/device/*`), because the token step needs the client secret. | `GET /sync/history?start_at&end_at&limit=1000&page=N&extended=full`, called from the browser. This returns every play, so rewatches count. |
+| Trakt | `POST /oauth/device/code`, then poll `POST /oauth/device/token`. Both go through the Worker (`/api/trakt/device/*`), because older Trakt apps need a client secret at the token step. Newer apps have none. | `GET /sync/history?start_at&end_at&limit=1000&page=N&extended=full`, called from the browser. This returns every play, so rewatches count. |
 | Simkl | AUTH V2 device flow: `POST /oauth2/device`, then poll `POST /oauth2/token`. No secret is needed, so it runs in the browser. | `GET /sync/all-items/{movies,shows,anime}/all?extended=full&episode_watched_at=yes` |
 
 Watches from different services are matched by IMDb id (else TMDB) plus season and episode. A watch less than 12 hours from one already counted is treated as the same watch, because Nuvio often scrobbles to Trakt too.
 
 ### Setting up the apps
 
-1. **Trakt:** at https://trakt.tv/oauth/applications/new, create an app. Set the redirect URI to `urn:ietf:wg:oauth:2.0:oob` and leave every permission unticked.
+1. **Trakt:** create an app at https://trakt.tv/oauth/applications/new. Newer Trakt apps show only a Client ID, which is all this site needs. Older ones also show a Client Secret.
 2. **Simkl:** at https://simkl.com/settings/developer/, register an **AUTH V2** app of the type "TV, devices & command line". This site only uses the device flow, so that type needs no redirect URI and no secret.
 3. In Cloudflare, go to Workers & Pages → this Worker → Settings → Variables and Secrets and add:
    - `TRAKT_CLIENT_ID` (Text)
-   - `TRAKT_CLIENT_SECRET` (**Secret**)
+   - `TRAKT_CLIENT_SECRET` (**Secret**), only if your Trakt app has one
    - `SIMKL_CLIENT_ID` (Text)
 
    `wrangler.jsonc` sets `keep_vars`, so deploys leave these alone. Never commit the secret.
@@ -60,7 +60,7 @@ A source with no settings is hidden on the page.
 npx wrangler dev
 ```
 
-Then open http://localhost:8787. Put the Trakt secret in `.dev.vars` (it's ignored by git) as `TRAKT_CLIENT_SECRET=…`. Use "Preview with sample data" to see the recap without an account. For Nuvio alone, `python -m http.server 5173 --directory public` also works.
+Then open http://localhost:8787. Put the ids in `.dev.vars` (ignored by git), for example `TRAKT_CLIENT_ID=…`. Use "Preview with sample data" to see the recap without an account. For Nuvio alone, `python -m http.server 5173 --directory public` also works.
 
 ## Deploy (free)
 
@@ -72,7 +72,7 @@ Any static host can serve `public/` on its own. Nuvio sign-in works there, but t
 
 - After the data loads, the app signs the Nuvio session out (`POST /auth/v1/logout?scope=local`). It also signs out if you cancel, hit an error or close the tab. The refresh token is never kept.
 - Trakt and Simkl tokens are used once to read the history, then revoked (`/oauth/revoke`, `/oauth2/revoke`). The Trakt refresh token never leaves the Worker. The Worker keeps no data, accepts its `POST` routes only from this site's own pages, and sends every response with `Cache-Control: no-store`.
-- The Trakt client secret lives only in Cloudflare as an encrypted secret. It's not in this repository.
+- If a Trakt client secret is used, it lives only in Cloudflare as an encrypted secret, never in this repository.
 - `_headers` sets a strict Content-Security-Policy: scripts only from this site, no framing by other sites, no `<base>` or form targets. It also sets `nosniff`, `no-referrer` and a Permissions-Policy that turns off the camera, microphone and location. Cloudflare Pages and Netlify both apply it automatically.
 - Network calls, posters and metadata are allowed to any HTTPS host, because people use self-hosted Nuvio servers and their own addons. Plain `http://` servers are not supported.
 - Text from addons is escaped before it's shown, and the share card is drawn with canvas text.

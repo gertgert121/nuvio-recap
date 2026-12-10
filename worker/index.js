@@ -1,13 +1,14 @@
 /* Cloudflare Worker: serves the static site from ./public and adds a small API.
  *
- * Trakt's device sign-in needs a client secret at the token step, which can't
- * live in browser code, so those two calls go through here. Everything else
+ * Older Trakt apps need a client secret at the token step, which can't live in
+ * browser code, so Trakt's sign-in calls go through here. Newer Trakt apps have
+ * no secret; then TRAKT_CLIENT_SECRET is simply left unset. Everything else
  * (Trakt history, Simkl, Nuvio) is called straight from the browser.
  *
  * Configuration (Cloudflare dashboard -> this Worker -> Settings -> Variables and Secrets,
  * or the "vars" block in wrangler.jsonc for the public ids):
  *   TRAKT_CLIENT_ID      public, from trakt.tv/oauth/applications
- *   TRAKT_CLIENT_SECRET  SECRET, same page; add it as type "Secret"
+ *   TRAKT_CLIENT_SECRET  only if your Trakt app shows one; add it as type "Secret"
  *   SIMKL_CLIENT_ID      public, from simkl.com/settings/developer
  * A source without its settings is simply hidden on the page.
  */
@@ -31,7 +32,7 @@ async function api(request, env, url) {
 
   if (route === 'GET /api/config') {
     return json({
-      trakt: env.TRAKT_CLIENT_ID && env.TRAKT_CLIENT_SECRET ? env.TRAKT_CLIENT_ID : null,
+      trakt: env.TRAKT_CLIENT_ID || null,
       simkl: env.SIMKL_CLIENT_ID || null,
     });
   }
@@ -40,7 +41,7 @@ async function api(request, env, url) {
   if (request.method !== 'POST') return json({ error: 'not_found' }, 404);
   const origin = request.headers.get('Origin');
   if (!origin || new URL(origin).host !== url.host) return json({ error: 'forbidden' }, 403);
-  if (!env.TRAKT_CLIENT_ID || !env.TRAKT_CLIENT_SECRET) return json({ error: 'trakt_not_configured' }, 503);
+  if (!env.TRAKT_CLIENT_ID) return json({ error: 'trakt_not_configured' }, 503);
   const body = await request.json().catch(() => ({}));
 
   if (route === 'POST /api/trakt/device/code') {
@@ -56,7 +57,7 @@ async function api(request, env, url) {
   if (route === 'POST /api/trakt/device/token') {
     if (typeof body.code !== 'string' || body.code.length > 200) return json({ error: 'bad_request' }, 400);
     const r = await trakt('/oauth/device/token', {
-      code: body.code, client_id: env.TRAKT_CLIENT_ID, client_secret: env.TRAKT_CLIENT_SECRET,
+      code: body.code, ...creds(env),
     });
     // Trakt signals the poll state through status codes.
     const states = { 400: 'pending', 404: 'invalid', 409: 'used', 410: 'expired', 418: 'denied', 429: 'slow_down' };
@@ -69,11 +70,18 @@ async function api(request, env, url) {
 
   if (route === 'POST /api/trakt/revoke') {
     if (typeof body.token !== 'string' || body.token.length > 200) return json({ error: 'bad_request' }, 400);
-    await trakt('/oauth/revoke', { token: body.token, client_id: env.TRAKT_CLIENT_ID, client_secret: env.TRAKT_CLIENT_SECRET });
+    await trakt('/oauth/revoke', { token: body.token, ...creds(env) });
     return json({ ok: true });
   }
 
   return json({ error: 'not_found' }, 404);
+}
+
+// The secret is sent only when one is configured.
+function creds(env) {
+  return env.TRAKT_CLIENT_SECRET
+    ? { client_id: env.TRAKT_CLIENT_ID, client_secret: env.TRAKT_CLIENT_SECRET }
+    : { client_id: env.TRAKT_CLIENT_ID };
 }
 
 function trakt(path, payload) {
