@@ -74,6 +74,21 @@ NR.api = (() => {
     return d || { status: 'pending' };
   }
 
+  // Optional email sign-in: the password goes straight to the Nuvio server and is never kept.
+  async function signIn(srv, email, password) {
+    const r = await fetch(`${srv.url}/auth/v1/token?grant_type=password`, {
+      method: 'POST',
+      headers: { apikey: srv.key, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password }),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok || !d.access_token) {
+      const msg = d.error_description || d.msg || d.message || `HTTP ${r.status}`;
+      throw new Error(/invalid/i.test(msg) ? 'That email and password did not match a Nuvio account.' : `Sign-in failed: ${msg}`);
+    }
+    return { ...srv, token: d.access_token, userId: d.user && d.user.id };
+  }
+
   async function finishLink(srv, link) {
     const d = await anon(srv, '/functions/v1/tv-logins-exchange', { code: link.code, device_nonce: link.nonce });
     if (!d || !d.access_token) throw new Error('Nuvio approved the sign-in but sent no session.');
@@ -130,5 +145,5 @@ NR.api = (() => {
   const library = (s, profileId) => paged(
     (i) => rpc(s, 'sync_pull_library', { p_profile_id: profileId, p_limit: 500, p_offset: i * 500 }), 500);
 
-  return { OFFICIAL, normalizeServer, discover, startLink, pollLink, finishLink, signOut, profiles, watched, progress, library };
+  return { OFFICIAL, normalizeServer, discover, startLink, pollLink, finishLink, signIn, signOut, profiles, watched, progress, library };
 })();

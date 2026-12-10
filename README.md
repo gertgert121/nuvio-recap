@@ -16,12 +16,13 @@ Nuvio has no documented public API. The app uses the same Supabase-backed sync e
 | Start sign-in | `POST /rest/v1/rpc/start_device_login_session` with `{p_device_nonce, p_redirect_base_url, p_device_type, p_device_name}`. Returns a code and a `nuvio.tv/link?code=…` URL. |
 | Wait for approval | `POST /rest/v1/rpc/poll_tv_login_session` with `{p_code, p_device_nonce}` until `status` is `approved` |
 | Get a session | `POST /functions/v1/tv-logins-exchange` with `{code, device_nonce}` returns `access_token` |
+| Or: email sign-in (optional) | `POST /auth/v1/token?grant_type=password` with `{email, password}` |
 | Profiles | `POST /rest/v1/rpc/sync_pull_profiles` |
 | Watched items | `POST /rest/v1/rpc/sync_pull_watched_items` with `{p_profile_id, p_page, p_page_size}` |
 | Resume points | `POST /rest/v1/rpc/sync_pull_watch_progress` with `{p_profile_id}` |
 | Library | `POST /rest/v1/rpc/sync_pull_library` with `{p_profile_id, p_limit, p_offset}` |
 
-Sign-in works like linking a Nuvio TV: the person signs in on nuvio.tv and approves the app, so this site never handles a password. The access token stays in memory and is dropped when the tab closes.
+By default, sign-in works like linking a Nuvio TV: the person signs in on nuvio.tv and approves the app, so this site never handles a password. Email and password sign-in is offered as an option. The password goes straight from the browser to the Nuvio server, the field is cleared right away, and neither the email nor the password is stored. The access token stays in memory and is dropped when the tab closes.
 
 Every data call sends the `apikey` header with the publishable key and `Authorization: Bearer <access_token>`. `p_profile_id` is the profile's `profile_index`. The server allows CORS from any origin, so no backend is needed.
 

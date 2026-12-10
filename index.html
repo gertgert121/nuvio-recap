@@ -18,7 +18,7 @@
     <h1>Your year<br>on screen.</h1>
     <p class="lede">Connect your Nuvio account and get your year in movies and series back as a story: hours watched, top series, biggest binge, genres, and a card to share.</p>
     <ul class="facts">
-      <li>You sign in on nuvio.tv itself and approve this app, like linking a TV. This site never sees your password.</li>
+      <li>You sign in on nuvio.tv itself and approve this app, like linking a TV, so this site never sees your password. Email sign-in is there too if you prefer it.</li>
       <li>It reads your synced watch history, progress and library and changes nothing. Nothing is stored, and closing the tab ends the session.</li>
       <li>Posters and genres come from Cinemeta, or from your own metadata addon.</li>
     </ul>
@@ -38,6 +38,13 @@
       <p class="err" id="err" hidden></p>
       <button class="btn" type="submit" id="go">Sign in with Nuvio</button>
       <button class="btn ghost" type="button" id="demo">Preview with sample data</button>
+      <details class="alt">
+        <summary>Sign in with email and password instead</summary>
+        <p class="hint">Your password goes straight from your browser to Nuvio. This site doesn't store or send it anywhere else, and the field clears right away. If you'd rather not type it here, use "Sign in with Nuvio".</p>
+        <label>Email<input id="email" type="email" autocomplete="username" spellcheck="false"></label>
+        <label>Password<input id="password" type="password" autocomplete="current-password"></label>
+        <button class="btn" type="button" id="pwGo">Sign in with email</button>
+      </details>
     </form>
 
     <div id="link" class="step" hidden>

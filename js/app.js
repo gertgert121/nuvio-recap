@@ -1,4 +1,4 @@
-/* Page flow: link on nuvio.tv -> pick profile -> load + enrich -> story. */
+/* Page flow: link on nuvio.tv (or email sign-in) -> pick profile -> load + enrich -> story. */
 {
   const $ = (s) => document.querySelector(s);
   const steps = ['signin', 'link', 'pick', 'load', 'empty'];
@@ -62,26 +62,55 @@
       }
       $('#linkStatus').textContent = 'Approved. Connecting…';
       session = await NR.api.finishLink(srv, link);
-      const profiles = ((await NR.api.profiles(session)) || []).sort((a, b) => a.profile_index - b.profile_index);
-      if (profiles.length > 1) {
-        $('#profiles').innerHTML = profiles.map((p, i) => `
-          <button class="prof" type="button" data-i="${i}">
-            <span class="av" style="background:${/^#[0-9a-f]{3,8}$/i.test(p.avatar_color_hex || '') ? p.avatar_color_hex : '#2131d8'}">${NR.story.esc((p.name || '?')[0].toUpperCase())}</span>
-            <span>${NR.story.esc(p.name || 'Profile ' + p.profile_index)}</span></button>`).join('');
-        $('#profiles').onclick = (ev) => {
-          const b = ev.target.closest('.prof');
-          if (b) runRecap(profiles[+b.dataset.i], null);
-        };
-        show('pick');
-      } else {
-        runRecap(profiles[0] || { profile_index: 1, name: '' }, null);
-      }
+      await afterSignIn();
     } catch (err) {
       if (win) try { win.close(); } catch { /* ignore */ }
       endSession();
       if (run === linkRun) fail(err.message || String(err));
     }
   });
+
+  // Shared by both sign-in paths: pick a profile, then build the recap.
+  async function afterSignIn() {
+    const profiles = ((await NR.api.profiles(session)) || []).sort((a, b) => a.profile_index - b.profile_index);
+    if (profiles.length > 1) {
+      $('#profiles').innerHTML = profiles.map((p, i) => `
+        <button class="prof" type="button" data-i="${i}">
+          <span class="av" style="background:${/^#[0-9a-f]{3,8}$/i.test(p.avatar_color_hex || '') ? p.avatar_color_hex : '#2131d8'}">${NR.story.esc((p.name || '?')[0].toUpperCase())}</span>
+          <span>${NR.story.esc(p.name || 'Profile ' + p.profile_index)}</span></button>`).join('');
+      $('#profiles').onclick = (ev) => {
+        const b = ev.target.closest('.prof');
+        if (b) runRecap(profiles[+b.dataset.i], null);
+      };
+      show('pick');
+    } else {
+      runRecap(profiles[0] || { profile_index: 1, name: '' }, null);
+    }
+  }
+
+  // Optional email sign-in. Nothing typed here is stored; the password field is cleared at once.
+  $('#pwGo').addEventListener('click', async () => {
+    const email = $('#email').value.trim(), password = $('#password').value;
+    $('#err').hidden = true;
+    if (!email || !password) { fail('Enter your Nuvio email and password.'); return; }
+    linkRun++;
+    $('#pwGo').disabled = true; $('#pwGo').textContent = 'Signing in…';
+    store.set('server', $('#server').value.trim()); store.set('addon', $('#addon').value.trim());
+    try {
+      const srv = await NR.api.discover($('#server').value);
+      session = await NR.api.signIn(srv, email, password);
+      $('#password').value = '';
+      await afterSignIn();
+    } catch (err) {
+      endSession();
+      fail(err.message || String(err));
+    } finally {
+      $('#password').value = '';
+      $('#pwGo').disabled = false; $('#pwGo').textContent = 'Sign in with email';
+    }
+  });
+  $('#password').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('#pwGo').click(); } });
+  $('#email').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('#password').focus(); } });
 
   $('#demo').addEventListener('click', () => {
     const raw = NR.demo(+$('#year').value);
