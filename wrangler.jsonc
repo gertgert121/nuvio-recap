@@ -9,11 +9,7 @@
     // Only /api/* runs the Worker code; every other path is served straight from ./public.
     "run_worker_first": ["/api/*"]
   },
-  // Public app ids: safe to commit, every visitor's browser sees them anyway.
-  "vars": {
-    "TRAKT_CLIENT_ID": "NvOlzWmY3Ov-Nouo7qQPbRMRoyiBXtf7IkLYDz2n8LE"
-  },
-  // Anything set in the dashboard (Settings -> Variables and Secrets), such as
-  // SIMKL_CLIENT_ID or a Trakt secret, is kept across deploys.
+  // SIMKL_CLIENT_ID (public) can go in a "vars" block here or in the dashboard
+  // (Settings -> Variables and Secrets). keep_vars keeps dashboard values across deploys.
   "keep_vars": true
 }

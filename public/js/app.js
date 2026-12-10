@@ -18,13 +18,13 @@
 
   let session = null;
 
-  // ---- Trakt / Simkl: connect, read the history, revoke, keep only the events in memory.
+  // ---- Simkl: connect, read the history, revoke, keep only the events in memory.
   const extras = {}; // src -> { name, events }
-  let cfg = { trakt: null, simkl: null };
+  let cfg = { simkl: null };
   NR.config.then((c) => {
     cfg = c || cfg;
     let any = false;
-    for (const src of ['trakt', 'simkl']) {
+    for (const src of ['simkl']) {
       const on = !!cfg[src];
       $(`.tk[data-src="${src}"]`).hidden = !on;
       any = any || on;
@@ -34,7 +34,7 @@
   const extraEvents = () => Object.values(extras).flatMap((x) => x.events);
   const extraName = () => (Object.values(extras).find((x) => x.name) || {}).name || '';
   function paintTrackers() {
-    for (const src of ['trakt', 'simkl']) {
+    for (const src of ['simkl']) {
       const row = $(`.tk[data-src="${src}"]`), x = extras[src];
       row.querySelector('.tk-state').textContent = x ? `${x.count.toLocaleString()} ${x.count === 1 ? "watch" : "watches"} from ${$("#year").value}` : 'Not connected';
       row.classList.toggle('on', !!x);
@@ -45,7 +45,6 @@
   $('#year').addEventListener('change', () => { for (const k of Object.keys(extras)) delete extras[k]; paintTrackers(); });
 
   const LINK_TEXT = {
-    trakt: ['Approve on Trakt', 'Sign in to Trakt in the new tab and enter this code to let <b>Nuvio Recap</b> read your history. If no tab opened, use the button.', 'Open trakt.tv/activate'],
     simkl: ['Approve on Simkl', 'Sign in to Simkl in the new tab and approve <b>Nuvio Recap</b>. The code is filled in for you; check it matches:', 'Open simkl.com/pin'],
   };
 
@@ -60,7 +59,7 @@
     let token = null;
     b.disabled = true;
     try {
-      const link = src === 'trakt' ? await client.start() : await client.start(cid);
+      const link = await client.start(cid);
       if (win) { try { win.opener = null; win.location.href = link.url; } catch { win = null; } }
       const [title, text, open] = LINK_TEXT[src];
       $('#linkTitle').textContent = title; $('#linkText').innerHTML = text; $('#linkOpen').textContent = open;
@@ -73,17 +72,15 @@
         await sleep(wait * 1000);
         if (run !== linkRun) return;
         if (Date.now() > link.expiresAt) throw new Error('The code expired. Start again.');
-        const st = await (src === 'trakt' ? client.poll(link) : client.poll(cid, link)).catch(() => ({ status: 'pending' }));
+        const st = await client.poll(cid, link).catch(() => ({ status: 'pending' }));
         if (run !== linkRun) { if (st.token) revokeExtra(src, st.token); return; }
         if (st.status === 'approved') { token = st.token; break; }
         if (st.status === 'slow_down') wait += 5;
-        if (['expired', 'used', 'denied', 'invalid'].includes(st.status)) throw new Error(`The ${src === 'trakt' ? 'Trakt' : 'Simkl'} sign-in was ${st.status === 'invalid' ? 'rejected' : st.status}. Start again.`);
+        if (['expired', 'used', 'denied', 'invalid'].includes(st.status)) throw new Error(`The Simkl sign-in was ${st.status === 'invalid' ? 'rejected' : st.status}. Start again.`);
       }
       $('#linkStatus').textContent = 'Approved. Reading your history…';
       const year = +$('#year').value;
-      const got = src === 'trakt'
-        ? await client.load(cid, token, year, (p, n) => { $('#linkStatus').textContent = `Reading your history… page ${p} of ${n}`; })
-        : await client.load(cid, token, (p, n) => { $('#linkStatus').textContent = `Reading your history… ${p} of ${n}`; });
+      const got = await client.load(cid, token, (p, n) => { $('#linkStatus').textContent = `Reading your history… ${p} of ${n}`; });
       const inYear = got.events.filter((e) => new Date(e.at).getFullYear() === year);
       extras[src] = { name: got.name, events: inYear, count: inYear.length };
       show('signin');
@@ -97,7 +94,7 @@
       resetLinkText();
     }
   }));
-  function revokeExtra(src, token) { if (src === 'trakt') NR.trakt.revoke(token); else NR.simkl.revoke(cfg.simkl, token); }
+  function revokeExtra(src, token) { NR.simkl.revoke(cfg.simkl, token); }
   const NUVIO_LINK = [$('#linkTitle').textContent, $('#linkText').innerHTML, $('#linkOpen').textContent];
   function resetLinkText() { [$('#linkTitle').textContent, $('#linkText').innerHTML, $('#linkOpen').textContent] = NUVIO_LINK; }
   $('#trackOnly').addEventListener('click', () => runRecap({ name: extraName() }, null, true));
@@ -234,7 +231,7 @@
       if (!demoRaw) raw.extra = extraEvents();
       const ctx = NR.stats.collect(year, raw);
       if (!ctx.events.length) {
-        $('#emptyMsg').textContent = `No finished movies or episodes from ${year} were found for ${who}. Nuvio only syncs history when you're signed in, so anything watched signed out isn't there.${cfg.trakt || cfg.simkl ? ' If you track with Trakt or Simkl, connect it above.' : ''}`;
+        $('#emptyMsg').textContent = `No finished movies or episodes from ${year} were found for ${who}. Nuvio only syncs history when you're signed in, so anything watched signed out isn't there.${cfg.simkl ? ' If you track with Simkl, connect it above.' : ''}`;
         show('empty');
         return;
       }

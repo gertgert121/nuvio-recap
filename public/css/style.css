@@ -127,7 +127,7 @@ img, .ph { border-radius:1.6cqw; object-fit:cover; aspect-ratio:2/3; width:100% 
 
 @media (prefers-reduced-motion: reduce) { *, *::before { animation:none !important; transition:none !important } }
 
-/* Trakt / Simkl rows on the sign-in panel */
+/* Simkl row on the sign-in panel */
 .trackers { display:grid; gap:10px; padding:14px; border-radius:16px; background:rgba(33,49,216,.06) }
 .trackers .hint { margin:0 }
 .tk { display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:12px }

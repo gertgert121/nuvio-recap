@@ -1,9 +1,9 @@
-/* Trakt and Simkl as extra history sources.
- * Both sign in with a device code: the person approves on trakt.tv / simkl.com,
- * this page never sees a password. Each client turns the service's history into
+/* Simkl as an extra history source.
+ * It signs in with a device code: the person approves on simkl.com, and this
+ * page never sees a password. The client turns Simkl's history into
  * the same event shape the recap uses:
  *   { id, kind: 'movie'|'series', season, episode, at (ms), title, dur (min), genres, year, src }
- * Tokens stay in memory and are revoked as soon as the history is read. */
+ * The token stays in memory and is revoked as soon as the history is read. */
 window.NR = window.NR || {};
 
 // Prefer IMDb ids (what Nuvio and Cinemeta use), then TMDB in Nuvio's "tmdb:123" form.
@@ -20,61 +20,7 @@ NR.config = (async () => {
     const r = await fetch('/api/config', { cache: 'no-store' });
     if (!r.ok) throw new Error();
     return await r.json();
-  } catch { return { trakt: null, simkl: null }; } // plain static hosting: Nuvio only
-})();
-
-NR.trakt = (() => {
-  const API = 'https://api.trakt.tv';
-  const post = async (path, body) => {
-    const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
-    const d = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(d.error === 'trakt_not_configured' ? 'Trakt isn\'t set up on this site yet.' : 'Trakt sign-in failed. Try again.');
-    return d;
-  };
-  const get = async (s, path) => {
-    const r = await fetch(API + path, {
-      headers: { 'Content-Type': 'application/json', 'trakt-api-version': '2', 'trakt-api-key': s.clientId, Authorization: 'Bearer ' + s.token },
-    });
-    if (r.status === 429) { await new Promise((res) => setTimeout(res, 2000)); return get(s, path); }
-    if (!r.ok) throw new Error(`Trakt returned ${r.status} for your history.`);
-    return { data: await r.json(), pages: +(r.headers.get('X-Pagination-Page-Count') || 1) };
-  };
-
-  async function start() {
-    const d = await post('/api/trakt/device/code');
-    return { code: d.device_code, userCode: d.user_code, url: d.verification_url || 'https://trakt.tv/activate', expiresAt: Date.now() + d.expires_in * 1000, interval: d.interval || 5 };
-  }
-  async function poll(link) {
-    const d = await post('/api/trakt/device/token', { code: link.code });
-    return d.status === 'approved' ? { status: 'approved', token: d.access_token } : { status: d.status };
-  }
-
-  // Every play from fromYear onwards, newest first, 1000 per page.
-  async function load(clientId, token, fromYear, onPage) {
-    const s = { clientId, token };
-    const user = await get(s, '/users/settings').then((r) => r.data.user || {}).catch(() => ({}));
-    const start = new Date(Date.UTC(fromYear, 0, 1) - 864e5).toISOString(), end = new Date(Date.UTC(fromYear + 1, 0, 1) + 864e5).toISOString();
-    const events = [];
-    for (let page = 1, pages = 1; page <= pages && page <= 100; page++) {
-      const r = await get(s, `/sync/history?start_at=${start}&end_at=${end}&limit=1000&page=${page}&extended=full`);
-      pages = r.pages;
-      for (const h of r.data) {
-        const at = Date.parse(h.watched_at);
-        if (h.type === 'movie' && h.movie) {
-          const id = NR.idFrom(h.movie.ids, 'trakt');
-          if (id) events.push({ id, kind: 'movie', at, title: h.movie.title || '', dur: h.movie.runtime || 0, genres: cap(h.movie.genres), year: h.movie.year, src: 'trakt' });
-        } else if (h.type === 'episode' && h.show && h.episode) {
-          const id = NR.idFrom(h.show.ids, 'trakt');
-          if (id) events.push({ id, kind: 'series', season: h.episode.season, episode: h.episode.number, at, title: h.show.title || '', dur: h.episode.runtime || h.show.runtime || 0, genres: cap(h.show.genres), year: h.show.year, src: 'trakt' });
-        }
-      }
-      if (onPage) onPage(page, pages);
-    }
-    return { name: user.name || user.username || '', events };
-  }
-
-  const revoke = (token) => post('/api/trakt/revoke', { token }).catch(() => {});
-  return { start, poll, load, revoke };
+  } catch { return { simkl: null }; } // plain static hosting: Nuvio only
 })();
 
 NR.simkl = (() => {
@@ -154,6 +100,3 @@ NR.simkl = (() => {
   }
   return { start, poll, load, revoke, addRow };
 })();
-
-// Trakt genre slugs ("science-fiction") to display names ("Science Fiction").
-function cap(list) { return (list || []).map((g) => String(g).split('-').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')); }

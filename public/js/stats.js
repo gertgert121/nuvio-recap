@@ -56,9 +56,9 @@ NR.stats = (() => {
       }
     }
 
-    // Watches from Trakt / Simkl. Nuvio often logs to those too, so a watch of the
+    // Watches from Simkl. Nuvio can log there too, so a watch of the
     // same movie or episode within 12 hours of one already counted is the same watch.
-    // Further apart, it's a rewatch and counts again (Trakt keeps every play).
+    // Further apart, it's a rewatch and counts again.
     const times = new Map();
     for (const e of events) times.set(key(e.id, e.season, e.episode), [e.at]);
     for (const x of raw.extra || []) {
