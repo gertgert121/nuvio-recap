@@ -44,7 +44,7 @@ Watches from different services are matched by IMDb id (else TMDB) plus season a
 ### Setting up the apps
 
 1. **Trakt:** at https://trakt.tv/oauth/applications/new, create an app. Set the redirect URI to `urn:ietf:wg:oauth:2.0:oob` and leave every permission unticked.
-2. **Simkl:** at https://simkl.com/settings/developer/, register an **AUTH V2** app of the type "Mobile, desktop & browser apps". It needs no secret.
+2. **Simkl:** at https://simkl.com/settings/developer/, register an **AUTH V2** app of the type "TV, devices & command line". This site only uses the device flow, so that type needs no redirect URI and no secret.
 3. In Cloudflare, go to Workers & Pages → this Worker → Settings → Variables and Secrets and add:
    - `TRAKT_CLIENT_ID` (Text)
    - `TRAKT_CLIENT_SECRET` (**Secret**)
