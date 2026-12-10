@@ -1,0 +1,167 @@
+/* Page flow: link on nuvio.tv -> pick profile -> load + enrich -> story. */
+{
+  const $ = (s) => document.querySelector(s);
+  const steps = ['signin', 'link', 'pick', 'load', 'empty'];
+  const show = (id) => steps.forEach((s) => { $('#' + s).hidden = s !== id; });
+  const store = {
+    get: (k) => { try { return localStorage.getItem('nr-' + k) || ''; } catch { return ''; } },
+    set: (k, v) => { try { localStorage.setItem('nr-' + k, v); } catch { /* ignore */ } },
+  };
+
+  const thisYear = new Date().getFullYear();
+  // Before March the previous year is the one worth recapping.
+  const defYear = new Date().getMonth() < 2 ? thisYear - 1 : thisYear;
+  $('#year').innerHTML = [thisYear, thisYear - 1, thisYear - 2, thisYear - 3].map((y) => `<option${y === defYear ? ' selected' : ''}>${y}</option>`).join('');
+  $('#server').value = store.get('server');
+  $('#addon').value = store.get('addon');
+  if ($('#server').value || $('#addon').value) $('details').open = true;
+
+  let session = null;
+
+  function fail(msg) {
+    show('signin');
+    $('#err').textContent = msg; $('#err').hidden = false;
+    $('#go').disabled = false; $('#go').textContent = 'Sign in with Nuvio';
+  }
+
+  function stepList(items) {
+    $('#steps').innerHTML = items.map((t, i) => `<li data-i="${i}">${NR.story.esc(t)}</li>`).join('');
+    return (i, state) => { const li = $(`#steps li[data-i="${i}"]`); if (li) li.className = state; };
+  }
+
+  let linkRun = 0; // bumps to cancel a pending approval wait
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  $('#signin').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    $('#err').hidden = true;
+    $('#go').disabled = true; $('#go').textContent = 'Connecting…';
+    store.set('server', $('#server').value.trim()); store.set('addon', $('#addon').value.trim());
+    // Open the tab now, inside the click, so pop-up blockers allow it.
+    let win = null;
+    try { win = window.open('', '_blank'); } catch { win = null; }
+    const run = ++linkRun;
+    try {
+      const srv = await NR.api.discover($('#server').value);
+      const link = await NR.api.startLink(srv);
+      if (win) { try { win.opener = null; win.location.href = link.url; } catch { win = null; } }
+      $('#linkCode').textContent = link.userCode;
+      $('#linkOpen').href = link.url;
+      $('#linkStatus').textContent = 'Waiting for approval…';
+      show('link');
+      $('#go').disabled = false; $('#go').textContent = 'Sign in with Nuvio';
+
+      for (;;) {
+        await sleep(link.interval * 1000);
+        if (run !== linkRun) return;
+        if (Date.now() > link.expiresAt) throw new Error('The sign-in code expired. Start again.');
+        const st = await NR.api.pollLink(srv, link).catch(() => ({ status: 'pending' }));
+        if (run !== linkRun) return;
+        if (st.status === 'approved') break;
+        if (['expired', 'used', 'cancelled'].includes(st.status)) throw new Error(`The sign-in was ${st.status}. Start again.`);
+      }
+      $('#linkStatus').textContent = 'Approved. Connecting…';
+      session = await NR.api.finishLink(srv, link);
+      const profiles = ((await NR.api.profiles(session)) || []).sort((a, b) => a.profile_index - b.profile_index);
+      if (profiles.length > 1) {
+        $('#profiles').innerHTML = profiles.map((p, i) => `
+          <button class="prof" type="button" data-i="${i}">
+            <span class="av" style="background:${/^#[0-9a-f]{3,8}$/i.test(p.avatar_color_hex || '') ? p.avatar_color_hex : '#2131d8'}">${NR.story.esc((p.name || '?')[0].toUpperCase())}</span>
+            <span>${NR.story.esc(p.name || 'Profile ' + p.profile_index)}</span></button>`).join('');
+        $('#profiles').onclick = (ev) => {
+          const b = ev.target.closest('.prof');
+          if (b) runRecap(profiles[+b.dataset.i], null);
+        };
+        show('pick');
+      } else {
+        runRecap(profiles[0] || { profile_index: 1, name: '' }, null);
+      }
+    } catch (err) {
+      if (win) try { win.close(); } catch { /* ignore */ }
+      endSession();
+      if (run === linkRun) fail(err.message || String(err));
+    }
+  });
+
+  $('#demo').addEventListener('click', () => {
+    const raw = NR.demo(+$('#year').value);
+    runRecap(raw.profile, raw);
+  });
+  document.querySelectorAll('[data-back]').forEach((b) => { b.onclick = () => { linkRun++; endSession(); show('signin'); }; });
+  window.addEventListener('pagehide', () => endSession());
+
+  function endSession() {
+    if (session) { NR.api.signOut(session); session = null; }
+  }
+
+  async function runRecap(profile, demoRaw) {
+    const year = +$('#year').value;
+    const who = profile.name || 'You';
+    show('load');
+    $('#meter').style.width = '0%'; $('#loadNote').textContent = '';
+    const mark = stepList(['Watch history', 'Resume points', 'Library', 'Posters and genres', 'Crunching the numbers']);
+    try {
+      let raw = demoRaw;
+      if (!raw) {
+        const pid = profile.profile_index;
+        try {
+          mark(0, 'on');
+          const watched = await NR.api.watched(session, pid); mark(0, 'ok'); mark(1, 'on');
+          const progress = await NR.api.progress(session, pid).catch(() => []); mark(1, 'ok'); mark(2, 'on');
+          const library = await NR.api.library(session, pid).catch(() => []); mark(2, 'ok');
+          raw = { watched, progress, library };
+        } finally {
+          endSession(); // everything needed is in memory now
+        }
+      } else { [0, 1, 2].forEach((i) => mark(i, 'ok')); }
+
+      const ctx = NR.stats.collect(year, raw);
+      if (!ctx.events.length) {
+        $('#emptyMsg').textContent = `No finished movies or episodes from ${year} were found for ${who}. Nuvio only syncs history when you're signed in, so anything watched signed out isn't there. If you track with Trakt instead, your history lives in Trakt.`;
+        show('empty');
+        return;
+      }
+      mark(3, 'on');
+      const metas = await NR.meta.getMany(ctx.need, $('#addon').value, (d, n) => {
+        $('#meter').style.width = (d / n) * 100 + '%';
+        $('#loadNote').textContent = `${d} of ${n} titles`;
+      });
+      mark(3, 'ok'); mark(4, 'on');
+      const stats = NR.stats.compute(ctx, metas, raw);
+      mark(4, 'ok');
+      openStory(stats, who);
+    } catch (err) {
+      fail(err.message || String(err));
+    }
+  }
+
+  function toast(msg) {
+    const t = $('#toast'); t.textContent = msg; t.hidden = false;
+    clearTimeout(toast.t); toast.t = setTimeout(() => { t.hidden = true; }, 2600);
+  }
+
+  function openStory(stats, who) {
+    $('#player').hidden = false;
+    document.body.style.overflow = 'hidden';
+    const root = $('#story');
+    NR.story.play(root, stats, who, {
+      onFinal: (stage) => NR.share.draw(stage.querySelector('#shareCanvas'), stats, who),
+      onAction: async (act) => {
+        if (act === 'download') {
+          if (!NR.share.download(root.querySelector('#shareCanvas'), stats.year)) toast('This browser blocked the image. Long-press it to save instead.');
+        } else if (act === 'copy') {
+          try { await navigator.clipboard.writeText(NR.share.text(stats, who)); toast('Summary copied'); }
+          catch { toast('Copy was blocked by the browser'); }
+        } else if (act === 'exit') closeStory();
+      },
+      onExit: closeStory,
+    });
+  }
+  function closeStory() {
+    const root = $('#story');
+    if (root._stop) root._stop();
+    $('#player').hidden = true;
+    document.body.style.overflow = '';
+    show('signin');
+  }
+}

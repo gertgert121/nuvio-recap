@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nuvio Recap</title>
+<meta name="description" content="Your year of movies and series on Nuvio, as a tap-through story and a shareable card.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;900&family=Instrument+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<main class="land" id="land">
+  <div class="strip l" aria-hidden="true"></div><div class="strip r" aria-hidden="true"></div>
+  <section class="intro">
+    <p class="eyebrow">Nuvio Recap</p>
+    <h1>Your year<br>on screen.</h1>
+    <p class="lede">Connect your Nuvio account and get your year in movies and series back as a story: hours watched, top series, biggest binge, genres, and a card to share.</p>
+    <ul class="facts">
+      <li>You sign in on nuvio.tv itself and approve this app, like linking a TV. This site never sees your password.</li>
+      <li>It reads your synced watch history, progress and library and changes nothing. Nothing is stored, and closing the tab ends the session.</li>
+      <li>Posters and genres come from Cinemeta, or from your own metadata addon.</li>
+    </ul>
+  </section>
+
+  <section class="panel" aria-live="polite">
+    <form id="signin" class="step">
+      <h2>Make your recap</h2>
+      <label>Year<select id="year"></select></label>
+      <details>
+        <summary>Self-hosted server or metadata addon</summary>
+        <label>Nuvio server<input id="server" type="url" inputmode="url" placeholder="https://api.nuvio.tv"></label>
+        <p class="hint">Leave blank for the official server. For a self-hosted sync server, paste its address.</p>
+        <label>Metadata addon manifest<input id="addon" type="url" inputmode="url" placeholder="https://v3-cinemeta.strem.io/manifest.json"></label>
+        <p class="hint">Use the manifest URL of the metadata addon you use in Nuvio (TMDB, AIOMetadata and the like) for localized titles or non-IMDb ids. Cinemeta fills any gaps.</p>
+      </details>
+      <p class="err" id="err" hidden></p>
+      <button class="btn" type="submit" id="go">Sign in with Nuvio</button>
+      <button class="btn ghost" type="button" id="demo">Preview with sample data</button>
+    </form>
+
+    <div id="link" class="step" hidden>
+      <h2>Approve on Nuvio</h2>
+      <p>Sign in on Nuvio's page in the new tab and approve <b>Nuvio Recap</b>. If no tab opened, use the button. The code to check for:</p>
+      <p class="code" id="linkCode"></p>
+      <a class="btn" id="linkOpen" href="#" target="_blank" rel="noopener">Open nuvio.tv/link</a>
+      <p class="hint" id="linkStatus">Waiting for approval…</p>
+      <button class="btn ghost" type="button" data-back>Cancel</button>
+    </div>
+
+    <div id="pick" class="step" hidden>
+      <h2>Who's watching?</h2>
+      <p class="hint">Each Nuvio profile has its own history. Pick one.</p>
+      <div class="profiles" id="profiles"></div>
+      <button class="btn ghost" type="button" data-back>Back</button>
+    </div>
+
+    <div id="load" class="step" hidden>
+      <h2>Rewinding your year…</h2>
+      <ol class="steps" id="steps"></ol>
+      <div class="meter"><i id="meter"></i></div>
+      <p class="hint" id="loadNote"></p>
+    </div>
+
+    <div id="empty" class="step" hidden>
+      <h2>Nothing to recap yet</h2>
+      <p id="emptyMsg"></p>
+      <button class="btn ghost" type="button" data-back>Back</button>
+    </div>
+  </section>
+  <p class="legal">A fan-made tool for Nuvio users, not made by or affiliated with Nuvio.</p>
+</main>
+
+<div class="player" id="player" hidden>
+  <div class="story" id="story"></div>
+  <p class="toast" id="toast" hidden></p>
+</div>
+
+<script src="js/api.js"></script>
+<script src="js/meta.js"></script>
+<script src="js/stats.js"></script>
+<script src="js/demo.js"></script>
+<script src="js/story.js"></script>
+<script src="js/share.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
