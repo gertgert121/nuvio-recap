@@ -55,6 +55,21 @@ NR.stats = (() => {
         partialMinutes += durMin(p.position);
       }
     }
+
+    // Watches from Trakt / Simkl. Nuvio often logs to those too, so a watch of the
+    // same movie or episode within 12 hours of one already counted is the same watch.
+    // Further apart, it's a rewatch and counts again (Trakt keeps every play).
+    const times = new Map();
+    for (const e of events) times.set(key(e.id, e.season, e.episode), [e.at]);
+    for (const x of raw.extra || []) {
+      if (!x || !x.id || !inYear(x.at)) continue;
+      const k = key(x.id, x.season, x.episode);
+      const ats = times.get(k) || [];
+      if (ats.some((t) => Math.abs(t - x.at) < 12 * 3600e3)) continue;
+      ats.push(x.at);
+      times.set(k, ats);
+      events.push(x);
+    }
     events.sort((a, b) => a.at - b.at);
 
     const libYear = (raw.library || []).filter((l) => inYear(toMs(l.added_at)));
@@ -76,8 +91,8 @@ NR.stats = (() => {
       return {
         name: (m && m.name) || (l && l.name) || e.title || e.id,
         poster: (m && m.poster) || (l && l.poster) || null,
-        genres: (m && m.genres.length ? m.genres : (l && l.genres) || []),
-        runtime: m && m.runtime, year: m && m.year, rating: (m && m.rating) || (l && l.imdb_rating) || null,
+        genres: (m && m.genres.length ? m.genres : (l && l.genres) || e.genres || []),
+        runtime: m && m.runtime, year: (m && m.year) || e.year || null, rating: (m && m.rating) || (l && l.imdb_rating) || null,
         cast: (m && m.cast) || [], director: (m && m.director) || [],
       };
     };
@@ -139,7 +154,7 @@ NR.stats = (() => {
     const movieYears = movies.filter((m) => m.year);
     const oldest = movieYears.slice().sort((a, b) => a.year - b.year)[0] || null;
     const avgYear = movieYears.length ? movieYears.reduce((a, m) => a + m.year, 0) / movieYears.length : null;
-    const allWatchedIds = new Set((raw.watched || []).map((w) => w.content_id));
+    const allWatchedIds = new Set([...(raw.watched || []).map((w) => w.content_id), ...(raw.extra || []).map((x) => x.id)]);
     const waiting = ctx.libYear.filter((l) => !allWatchedIds.has(l.content_id));
 
     const out = {

@@ -126,3 +126,13 @@ img, .ph { border-radius:1.6cqw; object-fit:cover; aspect-ratio:2/3; width:100% 
 .toast { position:fixed; bottom:24px; left:50%; transform:translateX(-50%); z-index:20; background:var(--cream); color:var(--ink); padding:10px 18px; border-radius:999px; font-weight:600; margin:0 }
 
 @media (prefers-reduced-motion: reduce) { *, *::before { animation:none !important; transition:none !important } }
+
+/* Trakt / Simkl rows on the sign-in panel */
+.trackers { display:grid; gap:10px; padding:14px; border-radius:16px; background:rgba(33,49,216,.06) }
+.trackers .hint { margin:0 }
+.tk { display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:12px }
+.tk-name { font-weight:800 }
+.tk-state { font-size:14px; color:#5a5260 }
+.tk.on .tk-state { color:#127a4a; font-weight:700 }
+.tk.on .tk-state::before { content:'✓ ' }
+.btn.small { min-height:38px; font-size:15px; padding:0 16px }
