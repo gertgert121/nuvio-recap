@@ -2,6 +2,8 @@
 
 A year-in-review story for Nuvio users, in the style of a "wrapped" recap, built from their synced watch history.
 
+**Try it: https://nuvio-recap.recaps.workers.dev**
+
 It's a static site (plain HTML, CSS and JS, with no build step) and runs entirely in the browser.
 
 ## How it talks to Nuvio
